@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IGCSE English Evaluation Engine</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --surface-color: #1e293b;
+            --surface-light: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --accent-color: #3b82f6;
+            --accent-hover: #2563eb;
+            --success-color: #10b981;
+            --border-color: #475569;
+            --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-family);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Header */
+        header {
+            background-color: var(--surface-color);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+        }
+
+        .header-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .header-title span {
+            color: var(--accent-color);
+        }
+
+        .timer {
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--success-color);
+            background: rgba(16, 185, 129, 0.1);
+            padding: 0.25rem 1rem;
+            border-radius: 8px;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .timer.warning {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.2);
+        }
+
+        /* Main Layout */
+        main {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Views */
+        .view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease-in-out;
+        }
+
+        .view.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        /* Split Screen */
+        .split-pane {
+            flex: 1;
+            height: 100%;
+            overflow-y: auto;
+            padding: 2rem;
+        }
+
+        .left-pane {
+            border-right: 1px solid var(--border-color);
+            background-color: var(--bg-color);
+        }
+
+        .right-pane {
+            background-color: var(--surface-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Typography & Content */
+        h1, h2, h3 {
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .instruction-box {
+            background-color: rgba(59, 130, 246, 0.1);
+            border-left: 4px solid var(--accent-color);
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .instruction-box ul {
+            margin-left: 1.5rem;
+            margin-top: 0.5rem;
+            color: var(--text-secondary);
+        }
+
+        .passage {
+            background-color: var(--surface-color);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+
+        /* Editor */
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .word-count {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            background: var(--surface-light);
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+        }
+
+        textarea {
+            flex: 1;
+            width: 100%;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+            color: var(--text-primary);
+            font-size: 1.1rem;
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s;
+            line-height: 1.6;
+        }
+
+        textarea:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+
+        /* Buttons */
+        .btn-container {
+            margin-top: 1.5rem;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 0.875rem 2rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        button:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        /* Choice Menu */
+        .choice-view {
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            background: radial-gradient(circle at center, var(--surface-color) 0%, var(--bg-color) 100%);
+        }
+
+        .choice-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            width: 100%;
+            max-width: 1000px;
+            margin-top: 2rem;
+        }
+
+        .choice-card {
+            background-color: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .choice-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--accent-color);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
+        }
+
+        .choice-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--accent-color);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        .choice-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .choice-type {
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--accent-color);
+            margin-bottom: 1rem;
+            font-weight: 600;
+        }
+
+        /* Dashboard */
+        .dashboard-view {
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 3rem;
+            background-color: var(--bg-color);
+        }
+
+        .dashboard-header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .score-display {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--surface-color), var(--surface-light));
+            padding: 2rem 4rem;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            margin-top: 1.5rem;
+        }
+
+        .score-text {
+            font-size: 3rem;
+            font-weight: 800;
+            color: var(--success-color);
+            margin: 0.5rem 0;
+        }
+
+        .report-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 3rem;
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+            width: 100%;
+        }
+
+        .report-card {
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            padding: 2rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .report-card h3 {
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 1rem;
+            margin-bottom: 1.5rem;
+            color: var(--accent-color);
+        }
+
+        .comparison-area {
+            background-color: var(--bg-color);
+            padding: 1.5rem;
+            border-radius: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 0.95rem;
+            white-space: pre-wrap;
+            color: var(--text-secondary);
+        }
+
+        .checklist {
+            list-style: none;
+            margin-left: 0 !important;
+        }
+
+        .checklist li {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            padding: 1rem;
+            background-color: var(--bg-color);
+            border-radius: 8px;
+        }
+
+        .checklist li svg {
+            color: var(--success-color);
+            width: 24px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+
+        .checklist li.fail svg {
+            color: #ef4444;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--surface-light);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--border-color);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-title">IGCSE <span>Evaluator</span> | Paper 2: Directed Writing & Composition</div>
+        <div class="timer" id="global-timer">60:00</div>
+    </header>
+
+    <main>
+        <!-- STAGE 1: QUESTION 1 WORKSPACE -->
+        <div class="view active" id="view-q1">
+            <div class="split-pane left-pane">
+                <h2>Section A: Directed Writing</h2>
+                
+                <div class="instruction-box">
+                    <h3>Question 1</h3>
+                    <p>Imagine a close friend is trying to make a change in their life but is finding it hard to do so.</p>
+                    <p><strong>Write a letter to your friend giving your advice.</strong></p>
+                    <p>In your letter you should:</p>
+                    <ul>
+                        <li>Evaluate the ideas in both texts and suggest why you think your friend might be finding it difficult to make the change.</li>
+                        <li>Suggest to your friend some of the things they could do to help them to make the change.</li>
+                    </ul>
+                    <p style="margin-top: 1rem;">Base your letter on what you have read in both texts, but be careful to use your own words. Write about 250 to 350 words.</p>
+                </div>
+
+                <h3>Reading Insert</h3>
+                
+                <div class="passage">
+                    <h4>Text A: The Psychology of Change</h4>
+                    <p>We often wonder why breaking old habits is so difficult. The reality is that habits are formed unconsciously over a long period, making them deeply ingrained in our daily lives. According to psychologists, our success in changing them heavily depends on how many obstacles stand in our way.</p>
+                    <p>Furthermore, the things we crave have fundamentally changed over time—modern society pushes us to desire instant gratification like money, fame, and approval, which aren't always valuable. If we aren't motivated enough, or if the change feels too hard, we simply won't do it. Humans inherently dislike failure, meaning it takes significant perseverance to succeed.</p>
+                </div>
+
+                <div class="passage">
+                    <h4>Text B: The Influence of Others</h4>
+                    <p>In today's digital world, our choices are constantly shaped by others. It is important to remember that there are people who are literally paid to affect our thinking. Social media influencers are particularly effective at this because they make you feel like you know them personally.</p>
+                    <p>However, they present a highly curated, unrealistic view of their lives, which can lead to unrealistic aspirations among their followers. While influencers can sometimes be useful in sparking inspiration, humans are inherently social creatures who instinctively copy those around them. Therefore, we must choose our influences carefully and ensure we are changing for ourselves, not for someone else's approval.</p>
+                </div>
+            </div>
+            
+            <div class="split-pane right-pane">
+                <div class="editor-header">
+                    <h3>Your Response</h3>
+                    <span class="word-count">Words: <span id="word-count-q1">0</span> / 350</span>
+                </div>
+                <textarea id="editor-q1" placeholder="Dear [Friend's Name],&#10;&#10;Start typing your letter here..."></textarea>
+                <div class="btn-container">
+                    <button onclick="proceedToQ2Choice()">Save & Proceed to Section B →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STAGE 2: QUESTION 2 CHOICE MATRIX -->
+        <div class="view choice-view" id="view-q2-choice">
+            <h2>Section B: Composition</h2>
+            <p>Answer ONE question from this section. Write about 350 to 450 words.</p>
+            
+            <div class="choice-grid">
+                <div class="choice-card" onclick="selectQ2Option(1, 'Descriptive writing', 'Write a description of a café just after it has closed.')">
+                    <div class="choice-type">Descriptive Writing</div>
+                    <h3>Option 1</h3>
+                    <p>Write a description of a café just after it has closed.</p>
+                </div>
+
+                <div class="choice-card" onclick="selectQ2Option(2, 'Descriptive writing', 'Write a description that involves someone finding an old photograph.')">
+                    <div class="choice-type">Descriptive Writing</div>
+                    <h3>Option 2</h3>
+                    <p>Write a description that involves someone finding an old photograph.</p>
+                </div>
+
+                <div class="choice-card" onclick="selectQ2Option(3, 'Narrative writing', 'Write a story that includes the words ‘… I’m back …’.')">
+                    <div class="choice-type">Narrative Writing</div>
+                    <h3>Option 3</h3>
+                    <p>Write a story that includes the words ‘… I’m back …’.</p>
+                </div>
+
+                <div class="choice-card" onclick="selectQ2Option(4, 'Narrative writing', 'Write a story where someone stands in for, or replaces, someone else.')">
+                    <div class="choice-type">Narrative Writing</div>
+                    <h3>Option 4</h3>
+                    <p>Write a story where someone stands in for, or replaces, someone else.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- STAGE 3: QUESTION 2 WORKSPACE -->
+        <div class="view" id="view-q2-workspace">
+            <div class="split-pane left-pane">
+                <h2>Section B: Composition</h2>
+                
+                <div class="instruction-box">
+                    <h3 id="q2-selected-type">Descriptive Writing</h3>
+                    <p><strong id="q2-selected-prompt">Prompt text goes here.</strong></p>
+                    <p style="margin-top: 1rem;">Write about 350 to 450 words.</p>
+                    <p>Up to 16 marks are available for content and structure, and up to 24 marks for style and accuracy.</p>
+                </div>
+            </div>
+            
+            <div class="split-pane right-pane">
+                <div class="editor-header">
+                    <h3>Your Response</h3>
+                    <span class="word-count">Words: <span id="word-count-q2">0</span> / 450</span>
+                </div>
+                <textarea id="editor-q2" placeholder="Start typing your composition here..."></textarea>
+                <div class="btn-container">
+                    <button onclick="submitExam()" style="background-color: var(--success-color);">Submit and Grade Exam ✓</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- STAGE 4: EVALUATION DASHBOARD -->
+        <div class="view dashboard-view" id="view-dashboard">
+            <div class="dashboard-header">
+                <h1>Exam Evaluation Report</h1>
+                <p>Automated Local Grading Engine based on Cambridge Assessment Criteria</p>
+                
+                <div class="score-display">
+                    <h3>Estimated Cambridge Result</h3>
+                    <div class="score-text">Band 1</div>
+                    <p>Marks: <span id="total-mark-display">--</span> / 80</p>
+                </div>
+            </div>
+
+            <!-- Q1 Report -->
+            <div class="report-section">
+                <div class="report-card">
+                    <h3>Q1: Your Submission Analysis</h3>
+                    <div class="comparison-area" id="q1-user-text">User text here...</div>
+                    <ul class="checklist" id="q1-checklist" style="margin-top: 1.5rem;">
+                        <!-- Generated via JS -->
+                    </ul>
+                </div>
+                <div class="report-card">
+                    <h3>Q1: Ideal Worked Solution (A* Exemplar)</h3>
+                    <div class="comparison-area" id="q1-ideal-text">
+Dear Friend,
+
+I hope you're doing well. I heard you've been trying to make some changes recently but are finding it a bit of an uphill struggle. I completely understand how frustrating that can be, and I wanted to share some thoughts that might help.
+
+From what I’ve read recently about human behaviour, it’s completely natural to find change difficult. Habits are formed unconsciously over a long time, so you can't expect to rewrite them overnight. Furthermore, we live in a world that pushes us to crave instant rewards, like immediate approval, but real change takes perseverance. Our minds naturally avoid failure and anything that seems too hard, which is probably why you feel stuck when faced with obstacles. 
+
+Also, consider who might be influencing your goals. On social media, influencers present a highly curated and unrealistic view of life. Because humans instinctively copy those around them, it’s easy to feel inadequate or pursue changes that aren't genuinely yours. Remember that many of these people are paid to affect our thinking, so their 'perfect' lives aren't real.
+
+To help you move forward, my advice is to first identify exactly what you want to achieve and ensure you're doing it for yourself, not because of some unrealistic online aspiration. Try breaking your larger goal into smaller, manageable steps. This will make the process more enjoyable and less daunting, helping you build momentum without the fear of failure. It’s also crucial to eliminate as many obstacles as possible from your daily environment so that the new habits become easier to adopt unconsciously. Most importantly, give yourself time. If you choose trustworthy people in real life to support you rather than relying on online influences, I know you’ll get there.
+
+Let's catch up soon.
+
+Best wishes,
+[Your Name]</div>
+                </div>
+            </div>
+
+            <!-- Q2 Report -->
+            <div class="report-section">
+                <div class="report-card">
+                    <h3>Q2: Your Composition Analysis</h3>
+                    <div class="comparison-area" id="q2-user-text">User text here...</div>
+                    <ul class="checklist" id="q2-checklist" style="margin-top: 1.5rem;">
+                        <!-- Generated via JS -->
+                    </ul>
+                </div>
+                <div class="report-card">
+                    <h3>Q2: Ideal Worked Solution (A* Exemplar)</h3>
+                    <div class="comparison-area" id="q2-ideal-text">Ideal text here...</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- State Management ---
+        let currentTimer = null;
+        let timeLeft = 3600; // 60 minutes in seconds
+        let selectedQ2Option = null;
+
+        // --- Data: Ideal Solutions for Q2 ---
+        const idealSolutionsQ2 = {
+            1: "The bell above the door gave its final, muffled chime, signalling the departure of the last patron. As the heavy wooden door clicked shut, the bustling symphony of the café—the hiss of the espresso machine, the clatter of porcelain, the low hum of overlapping conversations—was instantly replaced by a thick, resonant silence. The air still hung heavy with the rich, roasted aroma of Arabica beans and the lingering, sweet scent of warm cinnamon pastries, a ghost of the day’s frantic activity.\n\nBehind the counter, the barista exhaled a long breath, shoulders dropping as the tension of the shift evaporated. The polished chrome of the coffee machine gleamed under the dimmed pendant lights, reflecting the quiet, empty space. Tables that had recently hosted animated debates, quiet study sessions, and awkward first dates now sat deserted, their surfaces marked only by scattered crumbs and the faint, circular rings of condensation left by discarded mugs.\n\nOutside, the streetlights began to flicker on, casting long, melancholic shadows across the tiled floor. The ambient glow illuminated the dust motes dancing in the air, settling gently over the distressed leather armchairs in the corner. A lone, half-read newspaper remained abandoned on a window seat, its pages slightly ruffled by the subtle draft creeping in from the cooling evening. The café, once a vibrant sanctuary of life and energy, had transformed into a still, introspective haven, holding the echoes of a hundred stories within its walls until morning.",
+            
+            2: "The attic air was stifling, thick with the scent of aged cedar and forgotten decades. Dust motes danced lazily in the single shaft of amber sunlight that pierced the gloom through a cracked skylight. Kneeling beside a battered leather trunk, my hands brushed against moth-eaten wool and brittle parchment until my fingers closed around something rigid. It was a photograph, its edges curled and frayed, the sepia tones faded to a ghostly pallor by the relentless march of time.\n\nI wiped the grime from the glossy surface, revealing a frozen moment from a world I barely recognised. Two figures stood beneath the sprawling branches of an ancient oak tree. The woman, her hair swept up in a chaotic array of pins, wore a dress that billowed around her ankles, her face alight with a smile that reached her crinkled eyes. Beside her, a young man in an oversized suit held her hand, his posture rigid but his gaze remarkably tender. \n\nWhat captivated me wasn't just their unfamiliar attire, but the tangible energy trapped within the frame. It was a loud, vibrant echo of joy preserved in utter silence. The tree behind them possessed leaves that looked soft and blurred, hinting at a warm summer breeze that had blown long before I was born. Holding the fragile cardboard, I felt an inexplicable tether to these strangers. The photograph wasn't just an image; it was a portal, whispering secrets of a life lived fully, suddenly unearthing a poignant sense of nostalgia for memories that weren't even my own.",
+            
+            3: "The neon lights of the city reflected in the puddles scattered across the cracked pavement, painting the alleyway in harsh, electric hues of pink and blue. Rain drummed a relentless rhythm against my leather jacket as I stood before the rusted iron door. Five years. Five years of exile, running from ghosts that had finally caught up. I took a deep breath, the cold, damp air filling my lungs, and pushed the door open.\n\nThe heavy bass of the underground club hit me like a physical blow. The air was a haze of smoke and cheap cologne. Through the strobe lights, I spotted him. Marcus was sitting in the VIP booth, nursing a drink, looking older, harder. He didn't see me until I was standing directly across the sticky glass table.\n\nHe slowly raised his head, the glass halting halfway to his lips. The colour drained from his face, replaced by a look of sheer disbelief. The loud music seemed to fade into a dull roar as our eyes locked. I leaned forward, resting my hands on the table, and uttered the words I had rehearsed a thousand times in the dark. \n\n'I'm back.'\n\nChaos erupted. Bodyguards shifted, hands hovering over concealed weapons, but Marcus raised a solitary finger, silencing them. He set his glass down with deliberate precision. 'You were dead,' he rasped, his voice barely audible over the thumping bass. 'I was,' I replied, a cold smile playing on my lips. 'But the grave was too boring. Now, about that debt...'",
+            
+            4: "The dressing room mirror reflected a face pale with terror. Outside the heavy velvet curtains, the muffled roar of five thousand expectant fans vibrated through the floorboards. Clara, the lead soprano, lay on the chaise longue, clutching her throat and weeping silently. Her voice was gone, a victim of sudden, aggressive laryngitis. The director, face flushed and sweating profusely, turned to me. \n\n'You know the part, Elena. You've been the understudy for six months.'\n\n'I can't,' I whispered, my heart hammering against my ribs like a trapped bird. 'I've never performed in front of a crowd this size.'\n\n'You must,' he insisted, his grip on my shoulders bruising. 'If we cancel, the theatre goes bankrupt. You are going on.'\n\nBefore I could protest, the costume department swarmed me. Within minutes, I was laced into Clara's suffocating corset and draped in the heavy, emerald silk of the protagonist. I felt like an impostor, a shadow trying to fill the shoes of a star. \n\nThe stage manager pushed me towards the wings. The opening chords of the orchestra swelled, a grand, intimidating wave of sound. My cue approached. I closed my eyes, took a deep breath, and stepped into the blinding glare of the spotlight. The audience gasped, expecting Clara's golden hair, finding my dark curls instead. But as the music cued my entrance, a strange calm washed over me. I opened my mouth, and the notes soared out, pure and resonant, filling the cavernous hall. I wasn't Clara. I was better."
+        };
+
+        // --- Core Functions ---
+        function startTimer() {
+            clearInterval(currentTimer);
+            const timerEl = document.getElementById('global-timer');
+            
+            currentTimer = setInterval(() => {
+                if (timeLeft <= 0) {
+                    clearInterval(currentTimer);
+                    timerEl.textContent = "00:00";
+                    submitExam();
+                    return;
+                }
+                
+                timeLeft--;
+                const minutes = Math.floor(timeLeft / 60);
+                const seconds = timeLeft % 60;
+                
+                timerEl.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                
+                if (timeLeft < 300) { // Under 5 minutes
+                    timerEl.classList.add('warning');
+                }
+            }, 1000);
+        }
+
+        function switchView(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+        }
+
+        function countWords(text) {
+            return text.trim().split(/\s+/).filter(w => w.length > 0).length;
+        }
+
+        // --- Event Listeners for Word Counts ---
+        document.getElementById('editor-q1').addEventListener('input', function(e) {
+            document.getElementById('word-count-q1').textContent = countWords(e.target.value);
+        });
+
+        document.getElementById('editor-q2').addEventListener('input', function(e) {
+            document.getElementById('word-count-q2').textContent = countWords(e.target.value);
+        });
+
+        // --- Navigation ---
+        function proceedToQ2Choice() {
+            switchView('view-q2-choice');
+        }
+
+        function selectQ2Option(id, type, promptText) {
+            selectedQ2Option = id;
+            document.getElementById('q2-selected-type').textContent = type;
+            document.getElementById('q2-selected-prompt').textContent = promptText;
+            
+            // Reset timer for Q2
+            timeLeft = 3600; 
+            document.getElementById('global-timer').classList.remove('warning');
+            startTimer();
+            
+            switchView('view-q2-workspace');
+        }
+
+        // --- Evaluation Logic ---
+        async function submitExam() {
+            clearInterval(currentTimer);
+            document.getElementById('global-timer').style.display = 'none';
+            
+            const q1Text = document.getElementById('editor-q1').value;
+            const q2Text = document.getElementById('editor-q2').value;
+            const q1Words = countWords(q1Text);
+            const q2Words = countWords(q2Text);
+            
+            // Populate dashboard
+            document.getElementById('q1-user-text').textContent = q1Text || "(No response provided)";
+            document.getElementById('q2-user-text').textContent = q2Text || "(No response provided)";
+            document.getElementById('q2-ideal-text').textContent = idealSolutionsQ2[selectedQ2Option];
+
+            // Show loading state
+            document.getElementById('total-mark-display').textContent = "...";
+            const bandText = document.querySelector('.score-text');
+            bandText.textContent = "AI is Grading (MS Active)...";
+            bandText.style.color = "#3b82f6";
+            switchView('view-dashboard');
+
+            try {
+                const promptText = `
+You are an expert Cambridge IGCSE English 0500 examiner. Grade the following two responses strictly using the official marking scheme.
+
+MARKING SCHEME GUIDELINES:
+Question 1 (Directed Writing - Letter of Advice):
+- Reading (15 marks): Must evaluate ideas from the texts. Text A points: Habits take time to form, success depends on obstacles, modern cravings (fame/approval) are flawed, humans dislike failure. Text B points: Influencers are paid to affect thinking, they present curated/unrealistic lives, people naturally copy others.
+- Writing (25 marks): Must use an appropriate friendly letter format and register. Needs clear paragraphing, varied vocabulary, and persuasive advice.
+
+Question 2 (Composition - Descriptive or Narrative):
+- Content & Structure (16 marks): Engaging openings, clear progression, strong descriptive details or narrative arc, well-managed paragraphs.
+- Style & Accuracy (24 marks): Sophisticated vocabulary, varied sentence structures, excellent spelling and punctuation, consistent register.
+
+CRITICAL INSTRUCTIONS:
+- Q1 is out of 40 total. Q2 is out of 40 total.
+- You must return a strictly formatted JSON object with exactly these keys:
+{
+  "q1Marks": number,
+  "q1Feedback": "string (Give specific feedback based on the reading points missed or writing flaws. 2-3 sentences max.)",
+  "q2Marks": number,
+  "q2Feedback": "string (Give specific feedback on composition structure and style. 2-3 sentences max.)",
+  "totalMarks": number (q1Marks + q2Marks)
+}
+
+Question 1 Response (${q1Words} words):
+"""${q1Text}"""
+
+Question 2 Response (${q2Words} words):
+"""${q2Text}"""
+`;
+                // Fetch from our local Vercel Serverless Function backend
+                const response = await fetch("/api/grade", {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ promptText })
+                });
+
+                const result = await response.json();
+                if (result.error) throw new Error(result.error);
+                
+                document.getElementById('q1-checklist').innerHTML = `<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg><span><b>AI Assessment (${result.q1Marks}/40):</b> ${result.q1Feedback}</span></li>`;
+                document.getElementById('q2-checklist').innerHTML = `<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg><span><b>AI Assessment (${result.q2Marks}/40):</b> ${result.q2Feedback}</span></li>`;
+                
+                updateTotalScore(result.totalMarks);
+            } catch (err) {
+                console.error(err);
+                alert("API Error: " + err.message + "\n\nFalling back to basic offline grading algorithm.");
+                runBasicGrading(q1Text, q2Text, q1Words, q2Words);
+            }
+        }
+
+        function runBasicGrading(q1Text, q2Text, q1Words, q2Words) {
+            let q1Marks = 0;
+            const q1Checklist = document.getElementById('q1-checklist');
+            q1Checklist.innerHTML = '';
+            
+            // Criteria evaluation functions
+            const createCheckItem = (condition, successText, failText, marksAwarded) => {
+                if(condition) q1Marks += marksAwarded;
+                return `<li class="${condition ? '' : 'fail'}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        ${condition ? '<polyline points="20 6 9 17 4 12"></polyline>' : '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>'}
+                    </svg>
+                    <span>${condition ? successText : failText}</span>
+                </li>`;
+            };
+
+            const q1Paras = q1Text.split('\n\n').length;
+            
+            q1Checklist.innerHTML += createCheckItem(
+                q1Words >= 250 && q1Words <= 380, 
+                `Appropriate word count (${q1Words} words).`, 
+                `Word count out of range (${q1Words} words. Target: 250-350).`, 
+                5
+            );
+            
+            q1Checklist.innerHTML += createCheckItem(
+                q1Paras >= 3, 
+                `Good paragraph structure detected (${q1Paras} paragraphs).`, 
+                `Poor paragraph structure (${q1Paras} paragraphs).`, 
+                5
+            );
+            
+            q1Checklist.innerHTML += createCheckItem(
+                q1Text.toLowerCase().includes('dear') || q1Text.toLowerCase().includes('hi'), 
+                "Appropriate letter format / greeting detected.", 
+                "Missing appropriate letter greeting.", 
+                5
+            );
+
+            q1Checklist.innerHTML += createCheckItem(
+                q1Words > 150, 
+                "Sufficient development of ideas and vocabulary.", 
+                "Response is too brief to demonstrate adequate vocabulary.", 
+                20
+            );
+
+            // Evaluate Q2
+            let q2Marks = 0;
+            const q2Checklist = document.getElementById('q2-checklist');
+            q2Checklist.innerHTML = '';
+            
+            const createCheckItemQ2 = (condition, successText, failText, marksAwarded) => {
+                if(condition) q2Marks += marksAwarded;
+                return `<li class="${condition ? '' : 'fail'}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        ${condition ? '<polyline points="20 6 9 17 4 12"></polyline>' : '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>'}
+                    </svg>
+                    <span>${condition ? successText : failText}</span>
+                </li>`;
+            };
+
+            const q2Paras = q2Text.split('\n\n').length;
+
+            q2Checklist.innerHTML += createCheckItemQ2(
+                q2Words >= 350 && q2Words <= 500, 
+                `Appropriate word count (${q2Words} words).`, 
+                `Word count out of range (${q2Words} words. Target: 350-450).`, 
+                6
+            );
+
+            q2Checklist.innerHTML += createCheckItemQ2(
+                q2Paras >= 4, 
+                `Strong structural progression (${q2Paras} paragraphs).`, 
+                `Requires better structural progression (Found ${q2Paras} paragraphs).`, 
+                10
+            );
+
+            q2Checklist.innerHTML += createCheckItemQ2(
+                q2Words > 200, 
+                "Style and accuracy display cohesive narrative/descriptive flow.", 
+                "Insufficient length to judge advanced style and accuracy.", 
+                20
+            );
+
+            q1Marks = Math.min(q1Marks, 40);
+            q2Marks = Math.min(q2Marks, 40);
+            updateTotalScore(q1Marks + q2Marks);
+            switchView('view-dashboard');
+        }
+
+        function updateTotalScore(totalMarks) {
+            document.getElementById('total-mark-display').textContent = totalMarks;
+
+            const bandText = document.querySelector('.score-text');
+            if(totalMarks >= 70) { bandText.textContent = "Band 1 (A*)"; bandText.style.color = "#10b981"; }
+            else if(totalMarks >= 60) { bandText.textContent = "Band 2 (A)"; bandText.style.color = "#3b82f6"; }
+            else if(totalMarks >= 50) { bandText.textContent = "Band 3 (B)"; bandText.style.color = "#f59e0b"; }
+            else if(totalMarks >= 40) { bandText.textContent = "Band 4 (C)"; bandText.style.color = "#eab308"; }
+            else { bandText.textContent = "Band 5/6"; bandText.style.color = "#ef4444"; }
+        }
+
+        // Initialize
+        window.onload = () => {
+            startTimer();
+        };
+    </script>
+</body>
+</html>
